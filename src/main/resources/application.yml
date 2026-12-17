@@ -1,0 +1,41 @@
+spring:
+  kafka:
+    bootstrap-servers: ${DATA_SYNC_KAFKA_BROKER_URL:localhost:9092}
+    listener:
+      concurrency: ${COMPANY_PROFILE_SEARCH_LISTENER_CONCURRENCY:1}
+
+company-profile:
+  search:
+    group-id: ${COMPANY_PROFILE_SEARCH_GROUP_ID:company-profile-search-consumer}
+    topic: ${STREAM_COMPANY_PROFILE_TOPIC:stream-company-profile}
+    retry-attempts: ${COMPANY_PROFILE_SEARCH_ATTEMPTS:4}
+    backoff-delay: ${COMPANY_PROFILE_SEARCH_BACKOFF_DELAY:15000}
+    autostart:
+      enabled: true
+    autocreate:
+      topics: false
+
+management:
+  endpoints:
+    enabled-by-default: false
+    web:
+      base-path: /
+      path-mapping:
+        health: healthcheck
+  endpoint:
+    health:
+      show-details: never
+      enabled: true
+      probes:
+        enabled: false
+
+chs:
+  api:
+    key: ${SEARCH_API_KEY:test-key}
+    url: ${API_LOCAL_URL:http://api.chs.local:4001}
+
+server:
+  port: ${PORT:8080}
+
+logger:
+  namespace: company-profile-search-consumer

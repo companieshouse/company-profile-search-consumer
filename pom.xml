@@ -34,14 +34,13 @@
         <maven-failsafe-plugin.version>3.5.5</maven-failsafe-plugin.version>
         <build-helper-maven-plugin.version>3.6.0</build-helper-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.14</jacoco-maven-plugin.version>
-        <jib-maven-plugin.version>3.5.2</jib-maven-plugin.version>
+        <jib-maven-plugin.version>3.5.4</jib-maven-plugin.version>
 
         <skip.integration.tests>false</skip.integration.tests>
         <skip.unit.tests>false</skip.unit.tests>
 
         <!-- Spring Boot -->
-        <spring-boot-dependencies.version>4.1.1</spring-boot-dependencies.version>
-        <spring-boot-starter-aop.version>4.0.0-M2</spring-boot-starter-aop.version>
+        <spring-boot-dependencies.version>4.2.0</spring-boot-dependencies.version>
 
         <!-- Internal Dependencies -->
         <ch-boms.version>0.1.42</ch-boms.version>
@@ -55,9 +54,6 @@
         <io-cucumber.version>7.21.1</io-cucumber.version>
         <wiremock.standalone.version>3.13.1</wiremock.standalone.version>
 
-        <!-- Transitive Dependencies -->
-        <lz4-java.version>1.11.4</lz4-java.version>
-
         <!-- Sonar Exclusions -->
         <sonar.exclusions>
             **/Application.java
@@ -67,15 +63,6 @@
 
     <dependencyManagement>
         <dependencies>
-
-            <!-- Import CH BOM first so CH-approved versions (CVE overrides) take precedence -->
-            <dependency>
-                <groupId>uk.gov.companieshouse</groupId>
-                <artifactId>ch-core-bom</artifactId>
-                <version>${ch-boms.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
 
             <!-- Import CH BOM first so CH-approved versions (CVE overrides) take precedence -->
             <dependency>
@@ -111,14 +98,6 @@
                 <scope>import</scope>
             </dependency>
 
-            <!-- https://www.kodemsecurity.com/cve-archive/cve-2026-59949 -->
-            <dependency>
-                <groupId>at.yawk.lz4</groupId>
-                <artifactId>lz4-java</artifactId>
-                <version>${lz4-java.version}</version>
-                <scope>compile</scope>
-            </dependency>
-
         </dependencies>
     </dependencyManagement>
 
@@ -133,26 +112,12 @@
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aop</artifactId>
-            <version>${spring-boot-starter-aop.version}</version>
+            <artifactId>spring-boot-starter-aspectj</artifactId>
         </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
-            <exclusions>
-                <!-- Exclude the default embedded Tomcat server -->
-                <exclusion>
-                    <groupId>org.springframework.boot</groupId>
-                    <artifactId>spring-boot-starter-tomcat</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-
-        <!-- Include the Jetty server as the embedded server -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-jetty</artifactId>
         </dependency>
 
         <dependency>
