@@ -16,11 +16,17 @@ locals {
   app_environment_filename_old_kafka = "company-profile-search-consumer-old-kafka.env"
   use_set_environment_files   = var.use_set_environment_files
   application_subnet_ids      = data.aws_subnets.application.ids
-
-  stack_secrets              = jsondecode(data.vault_generic_secret.stack_secrets.data_json)
   application_subnet_pattern = local.stack_secrets["application_subnet_pattern"]
 
-  service_secrets            = jsondecode(data.vault_generic_secret.service_secrets.data_json)
+  # Set this to true if secrets are required and need to be retrieved from vault
+  secrets_required           = true
+
+  stack_secrets = jsondecode(data.vault_generic_secret.stack_secrets.data_json)
+  service_secrets = (
+    local.secrets_required && length(data.vault_generic_secret.service_secrets) > 0
+    ? jsondecode(data.vault_generic_secret.service_secrets[0].data_json)
+    : {}
+  )
 
   # create a map of secret name => secret arn to pass into ecs service module
   # using the trimprefix function to remove the prefixed path from the secret name
@@ -49,8 +55,13 @@ locals {
       trimprefix(sec.name, "/${local.service_name}-${var.environment}/") => sec.arn
   }
 
-  service_secret_list = flatten([for key, value in local.service_secrets_arn_map : 
-    { name = upper(key), valueFrom = value }
+  # Vault key names are platform-owned; map them to the env var names the app reads
+  service_secret_env_names = {
+    KAFKA4_STREAMING_BROKER_PASSWORD = "KAFKA_BROKER_PASSWORD"
+  }
+
+  service_secret_list = flatten([for key, value in local.service_secrets_arn_map :
+    { "name" = lookup(local.service_secret_env_names, upper(key), upper(key)), "valueFrom" = value }
   ])
 
   ssm_service_version_map = [

@@ -1,0 +1,90 @@
+spring:
+
+  # Application configuration
+  application:
+    name: company-profile-search-consumer
+
+    # Kafka configuration disabled by default, but can be enabled for local development without Kafka
+    kafka-authentication-enabled: ${KAFKA_AUTHENTICATION_ENABLED:false}
+
+  kafka:
+    # No defaults on required values: a missing variable stops startup instead of
+    # silently connecting to the wrong place
+    bootstrap-servers: ${KAFKA_BROKER_ADDR}
+    client-id: ${spring.application.name}
+
+    # Authentication is SASL/SCRAM-SHA-512 only, enforced at start-up by KafkaSaslPolicyEnforcer:
+    # any other protocol or mechanism stops the service. NOTE: no TLS, so record data travels
+    # unencrypted; this must only be used on a trusted/private network.
+    security:
+      protocol: SASL_PLAINTEXT
+
+    # Shared client settings: applied to producer, consumer and admin
+    properties:
+      "[sasl.mechanism]": SCRAM-SHA-512
+      "[sasl.jaas.config]": >-
+        org.apache.kafka.common.security.scram.ScramLoginModule required
+        username="${KAFKA_BROKER_USERNAME}" password="${KAFKA_BROKER_PASSWORD}";
+      "[reconnect.backoff.ms]": 100
+      "[reconnect.backoff.max.ms]": 10000
+      "[request.timeout.ms]": 30000
+      "[default.api.timeout.ms]": 60000
+
+    listener:
+      concurrency: ${COMPANY_PROFILE_SEARCH_LISTENER_CONCURRENCY:1}
+
+logger:
+  namespace: ${spring.application.name}
+
+company-profile:
+  search:
+    group-id: ${COMPANY_PROFILE_SEARCH_GROUP_ID:company-profile-search-consumer}
+    topic: ${STREAM_COMPANY_PROFILE_TOPIC:stream-company-profile}
+    retry-attempts: ${COMPANY_PROFILE_SEARCH_ATTEMPTS:4}
+    backoff-delay: ${COMPANY_PROFILE_SEARCH_BACKOFF_DELAY:15000}
+    autostart:
+      enabled: true
+    autocreate:
+      topics: false
+
+chs:
+  api:
+    key: ${SEARCH_API_KEY:test-key}
+    url: ${API_LOCAL_URL:http://api.chs.local:4001}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      base-path: /company-profile-search-consumer
+      path-mapping:
+        health: healthcheck
+  endpoint:
+    health:
+      access: read_only
+      show-details: never
+  health:
+    defaults:
+      enabled: true
+      probes:
+        enabled: true
+
+logging:
+  level:
+    org.apache.kafka.clients: ${KAFKA_LOGGING_LEVEL:INFO}
+    org.apache.kafka: ${KAFKA_LOGGING_LEVEL:INFO}
+    org.springframework.kafka: ${KAFKA_LOGGING_LEVEL:INFO}
+    org.springframework.kafka.listener: ${KAFKA_LOGGING_LEVEL:INFO}
+    org.apache.kafka.clients.NetworkClient: WARN
+    org.apache.kafka.clients.admin: WARN
+    # Must stay at WARN regardless of KAFKA_LOGGING_LEVEL: the sticky assignor logs its live assignment Map as the
+    # first argument, and the CH structured-logging layout treats that Map as its data map and inserts "event" and
+    # "created" String entries into it, corrupting the assignment (ClassCastException, endless rebalance).
+    org.apache.kafka.clients.consumer.internals.AbstractStickyAssignor: WARN
+
+server:
+  port: ${PORT:8080}
+  graceful-shutdown:
+    enabled: true
+    period: 30s

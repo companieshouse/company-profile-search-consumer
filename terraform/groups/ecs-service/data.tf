@@ -4,6 +4,7 @@ data "vault_generic_secret" "stack_secrets" {
 }
 
 data "vault_generic_secret" "service_secrets" {
+  count = local.secrets_required ? 1 : 0
   path = "applications/${var.aws_profile}/${var.environment}/${local.stack_name}-stack/${local.service_name}"
 }
 
