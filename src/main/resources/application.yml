@@ -53,6 +53,8 @@ chs:
     url: ${API_LOCAL_URL:http://api.chs.local:4001}
 
 management:
+
+  # Spring Boot Management
   endpoints:
     web:
       exposure:
@@ -60,10 +62,11 @@ management:
       base-path: /
       path-mapping:
         health: healthcheck
+
   endpoint:
     health:
-      access: read_only
       show-details: never
+
   health:
     defaults:
       enabled: true
