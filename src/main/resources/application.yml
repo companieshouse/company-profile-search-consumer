@@ -13,7 +13,7 @@ spring:
     bootstrap-servers: ${KAFKA_BROKER_ADDR}
     client-id: ${spring.application.name}
 
-    # Authentication is SASL/SCRAM-SHA-512 only, enforced at start-up by KafkaSaslPolicyEnforcer:
+    # Authentication is SASL/SCRAM-SHA-512 only, enforced at start-up by the Kafka Cluster:
     # any other protocol or mechanism stops the service. NOTE: no TLS, so record data travels
     # unencrypted; this must only be used on a trusted/private network.
     security:

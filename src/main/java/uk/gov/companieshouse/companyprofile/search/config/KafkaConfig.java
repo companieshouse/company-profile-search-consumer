@@ -86,10 +86,8 @@ public class KafkaConfig {
         // Add the kafka producer properties for the Kafka v4.x authentication and encryption configuration
         if (isKafkaAuthenticationEnabled) {
             logger.info("Kafka authentication enabled, adding producer properties for Kafka v4.x authentication!");
-
             props.putAll(KafkaConfigBuilder.of(properties).producer().build());
         }
-
 
         return new DefaultKafkaProducerFactory<>(props, new StringSerializer(), serializer);
     }
@@ -132,7 +130,6 @@ public class KafkaConfig {
         // Add the kafka consumer properties for the Kafka v4.x authentication and encryption configuration
         if (isKafkaAuthenticationEnabled) {
             logger.info("Kafka authentication enabled, adding consumer properties for Kafka v4.x authentication!");
-
             props.putAll(KafkaConfigBuilder.of(properties).consumer().build());
         }
 
