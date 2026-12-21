@@ -57,7 +57,7 @@ management:
     web:
       exposure:
         include: health
-      base-path: /company-profile-search-consumer
+      base-path: /
       path-mapping:
         health: healthcheck
   endpoint:

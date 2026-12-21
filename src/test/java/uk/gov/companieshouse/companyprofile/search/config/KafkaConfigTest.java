@@ -60,7 +60,7 @@ class KafkaConfigTest {
         verify(logger, times(1)).info("consumerFactory() method called.");
 
         // Make sure that the authentication properties are not set when authentication is disabled
-        verify(logger, times(0)).info("Kafka authentication enabled, adding producer properties for Kafka v4.x authentication!");
+        verify(logger, times(0)).info("Kafka authentication enabled, adding consumer properties for Kafka v4.x authentication!");
     }
 
     @Test
