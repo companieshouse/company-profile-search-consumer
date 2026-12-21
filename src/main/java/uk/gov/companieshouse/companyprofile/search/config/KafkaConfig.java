@@ -12,6 +12,8 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.kafka.autoconfigure.KafkaConfigBuilder;
+import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -24,6 +26,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
+import uk.gov.companieshouse.logging.Logger;
 import uk.gov.companieshouse.stream.ResourceChangedData;
 
 @Configuration
@@ -33,29 +36,37 @@ public class KafkaConfig {
 
     private final AvroSerializer serializer;
     private final AvroDeserializer<ResourceChangedData> deserializer;
-    private final Integer listenerConcurrency;
-    private final String bootstrapServers;
+    private final KafkaProperties properties;
+    private final Logger logger;
+
+    private final boolean isKafkaAuthenticationEnabled;
 
     /**
      * Constructor.
      */
     @Autowired
-    public KafkaConfig(AvroDeserializer<ResourceChangedData> deserializer,
-                       AvroSerializer serializer,
-                       @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
-                       @Value("${spring.kafka.listener.concurrency}") Integer listenerConcurrency) {
+    public KafkaConfig(final AvroDeserializer<ResourceChangedData> deserializer,
+            final AvroSerializer serializer,
+            final KafkaProperties properties,
+            final Logger logger,
+            @Value("${spring.application.kafka-authentication-enabled}") final boolean isKafkaAuthenticationEnabled) {
         this.serializer = serializer;
         this.deserializer = deserializer;
-        this.bootstrapServers = bootstrapServers;
-        this.listenerConcurrency = listenerConcurrency;
+        this.properties = properties;
+        this.logger = logger;
+        this.isKafkaAuthenticationEnabled = isKafkaAuthenticationEnabled;
     }
 
     /**
      * Kafka Consumer Factory.
      */
     @Bean
-    public ConsumerFactory<@NonNull String, ResourceChangedData> kafkaConsumerFactory() {
-        return new DefaultKafkaConsumerFactory<>(consumerConfigs(), new StringDeserializer(),
+    public ConsumerFactory<@NonNull String, ResourceChangedData> consumerFactory() {
+        logger.info("consumerFactory() method called.");
+
+        Map<String, Object> configuration = consumerConfigs();
+
+        return new DefaultKafkaConsumerFactory<>(configuration, new StringDeserializer(),
                 new ErrorHandlingDeserializer<>(deserializer));
     }
 
@@ -64,17 +75,28 @@ public class KafkaConfig {
      */
     @Bean
     public ProducerFactory<@NonNull String, Object> producerFactory() {
+        logger.info("producerFactory() method called.");
+
         Map<String, Object> props = new HashMap<>();
-        props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, properties.getBootstrapServers());
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, AvroSerializer.class);
         props.put(ProducerConfig.INTERCEPTOR_CLASSES_CONFIG, TopicErrorInterceptor.class.getName());
+
+        // Add the kafka producer properties for the Kafka v4.x authentication and encryption configuration
+        if (isKafkaAuthenticationEnabled) {
+            logger.info("Kafka authentication enabled, adding producer properties for Kafka v4.x authentication!");
+            props.putAll(KafkaConfigBuilder.of(properties).producer().build());
+        }
+
         return new DefaultKafkaProducerFactory<>(props, new StringSerializer(), serializer);
     }
 
     @Bean
-    public KafkaTemplate<@NonNull String, @NonNull Object> kafkaTemplate() {
-        return new KafkaTemplate<>(producerFactory());
+    public KafkaTemplate<@NonNull String, @NonNull Object> kafkaTemplate(final ProducerFactory<String, Object> producerFactory) {
+        logger.info("kafkaTemplate() method called.");
+
+        return new KafkaTemplate<>(producerFactory);
     }
 
     /**
@@ -82,19 +104,21 @@ public class KafkaConfig {
      */
     @Bean
     public ConcurrentKafkaListenerContainerFactory<@NonNull String, @NonNull ResourceChangedData> listenerContainerFactory() {
-        ConcurrentKafkaListenerContainerFactory<@NonNull String, @NonNull ResourceChangedData> factory
-                = new ConcurrentKafkaListenerContainerFactory<>();
-        factory.setConsumerFactory(kafkaConsumerFactory());
-        factory.setConcurrency(listenerConcurrency);
+        logger.info("listenerContainerFactory() method called.");
+
+        var factory = new ConcurrentKafkaListenerContainerFactory<@NonNull String, @NonNull ResourceChangedData>();
+        factory.setConsumerFactory(consumerFactory());
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
 
         return factory;
     }
 
     private Map<String, Object> consumerConfigs() {
+        logger.info("consumerConfigs() method called.");
+
         Map<String, Object> props = new HashMap<>();
 
-        props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, properties.getBootstrapServers());
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, ErrorHandlingDeserializer.class);
         props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ErrorHandlingDeserializer.class);
         props.put(ErrorHandlingDeserializer.KEY_DESERIALIZER_CLASS, StringDeserializer.class);
@@ -102,6 +126,12 @@ public class KafkaConfig {
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
         props.put(ConsumerConfig.ISOLATION_LEVEL_CONFIG, "read_committed");
+
+        // Add the kafka consumer properties for the Kafka v4.x authentication and encryption configuration
+        if (isKafkaAuthenticationEnabled) {
+            logger.info("Kafka authentication enabled, adding consumer properties for Kafka v4.x authentication!");
+            props.putAll(KafkaConfigBuilder.of(properties).consumer().build());
+        }
 
         return props;
     }
